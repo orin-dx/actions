@@ -7,9 +7,9 @@ description: >-
   can't be parameterized from inside a composite action.
 inputs:
   toolchain:
-    description: 'Toolchain channel/version (stable, nightly, or a pinned version like 1.96.0)'
+    description: 'Toolchain channel/version (stable, nightly, or a pinned version like 1.96.0). Empty uses the repository''s rust-toolchain.toml or rust-toolchain, else stable'
     required: false
-    default: 'stable'
+    default: ''
   components:
     description: 'Comma-separated rustup components, e.g. "clippy,rustfmt"'
     required: false
@@ -34,23 +34,24 @@ runs:
   using: 'composite'
   steps:
     - shell: bash
+      env:
+        TOOLCHAIN: ${{ inputs.toolchain }}
+        COMPONENTS: ${{ inputs.components }}
+        TARGETS: ${{ inputs.targets }}
       run: |
         set -euo pipefail
-        rustup toolchain install "${{ inputs.toolchain }}" --profile minimal --no-self-update
-        rustup default "${{ inputs.toolchain }}"
-        if [ -n "${{ inputs.components }}" ]; then
-          IFS=',' read -ra COMPONENTS <<< "${{ inputs.components }}"
-          for c in "${COMPONENTS[@]}"; do
-            rustup component add "$(echo "$c" | xargs)"
-          done
+        if [ -z "$TOOLCHAIN" ] && { [ -f rust-toolchain.toml ] || [ -f rust-toolchain ]; }; then
+          # With no toolchain argument rustup installs the one the file names.
+          rustup toolchain install --profile minimal --no-self-update
+        else
+          rustup toolchain install "${TOOLCHAIN:-stable}" --profile minimal --no-self-update
+          rustup default "${TOOLCHAIN:-stable}"
         fi
-        if [ -n "${{ inputs.targets }}" ]; then
-          IFS=',' read -ra TARGETS <<< "${{ inputs.targets }}"
-          for t in "${TARGETS[@]}"; do
-            rustup target add "$(echo "$t" | xargs)"
-          done
-        fi
-    - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        IFS=$', \t' read -ra components <<< "$COMPONENTS"
+        IFS=$', \t' read -ra targets <<< "$TARGETS"
+        if [ "${#components[@]}" -gt 0 ]; then rustup component add "${components[@]}"; fi
+        if [ "${#targets[@]}" -gt 0 ]; then rustup target add "${targets[@]}"; fi
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         key: ${{ inputs.cache-key }}
         shared-key: ${{ inputs.shared-key }}
