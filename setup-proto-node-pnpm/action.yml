@@ -17,10 +17,12 @@ runs:
   using: 'composite'
   steps:
     - uses: titon/setup-toolchain@c4aa12fe097d6e6170213db1e7dbe63ab1e23955 # v0.6.6
+    # moon 2.x and proto before 0.65.3 load plugins from ghcr.io/moonrepo, which no longer authorizes pulls.
     - shell: bash
-      # proto before 0.65.3 loads plugins from ghcr.io/moonrepo, which no longer authorizes pulls.
-      env:
-        PROTO_PLUGINS_USE_URL_DIST: 'true'
+      run: |
+        echo "MOON_PLUGINS_USE_URL_DIST=true" >> "$GITHUB_ENV"
+        echo "PROTO_PLUGINS_USE_URL_DIST=true" >> "$GITHUB_ENV"
+    - shell: bash
       run: proto install node && proto install pnpm
     # An internal action cannot pin its own release commit without a cycle.
     - id: pnpm-cache
