@@ -16,8 +16,11 @@ inputs:
 runs:
   using: 'composite'
   steps:
-    - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0
+    - uses: titon/setup-toolchain@c4aa12fe097d6e6170213db1e7dbe63ab1e23955 # v0.6.6
     - shell: bash
+      # proto before 0.65.3 loads plugins from ghcr.io/moonrepo, which no longer authorizes pulls.
+      env:
+        PROTO_PLUGINS_USE_URL_DIST: 'true'
       run: proto install node && proto install pnpm
     # An internal action cannot pin its own release commit without a cycle.
     - id: pnpm-cache
